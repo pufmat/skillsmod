@@ -3,22 +3,23 @@ plugins {
     id("checkstyle")
 }
 
-base.archivesName.set("${project.properties["archives_base_name"]}")
-version = "${project.properties["mod_version"]}-${project.properties["minecraft_version"]}-fabric"
-group = "${project.properties["maven_group"]}"
+base.archivesName.set("${property("archives_base_name")}")
+version = "${property("mod_version")}-${property("minecraft_version")}-fabric"
+group = "${property("maven_group")}"
 
 evaluationDependsOn(":Common")
 
 java {
     sourceCompatibility = JavaVersion.VERSION_17
     targetCompatibility = JavaVersion.VERSION_17
+    toolchain.languageVersion = JavaLanguageVersion.of(25)
 }
 
 dependencies {
-    minecraft("com.mojang:minecraft:${project.properties["minecraft_version"]}")
+    minecraft("com.mojang:minecraft:${property("minecraft_version")}")
 
-    implementation("net.fabricmc:fabric-loader:${project.properties["fabric_loader_version"]}")
-    implementation("net.fabricmc.fabric-api:fabric-api:${project.properties["fabric_api_version"]}")
+    implementation("net.fabricmc:fabric-loader:${property("fabric_loader_version")}")
+    implementation("net.fabricmc.fabric-api:fabric-api:${property("fabric_api_version")}")
 
     implementation(project(path = ":Common"))
 }
@@ -39,9 +40,9 @@ tasks.jar {
 tasks.processResources {
     from(project(":Common").sourceSets.main.get().resources)
 
-    inputs.property("version", project.properties["mod_version"])
+    inputs.property("version", project.property("mod_version"))
     filesMatching("fabric.mod.json") {
-        expand(mapOf("version" to project.properties["mod_version"]))
+        expand(mapOf("version" to project.property("mod_version")))
     }
 }
 

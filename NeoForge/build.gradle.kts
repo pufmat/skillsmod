@@ -3,19 +3,20 @@ plugins {
 	id("checkstyle")
 }
 
-base.archivesName.set("${project.properties["archives_base_name"]}")
-version = "${project.properties["mod_version"]}-${project.properties["minecraft_version"]}-neoforge"
-group = "${project.properties["maven_group"]}"
+base.archivesName.set("${property("archives_base_name")}")
+version = "${property("mod_version")}-${property("minecraft_version")}-neoforge"
+group = "${property("maven_group")}"
 
 evaluationDependsOn(":Common")
 
 java {
 	sourceCompatibility = JavaVersion.VERSION_25
 	targetCompatibility = JavaVersion.VERSION_25
+	toolchain.languageVersion = JavaLanguageVersion.of(25)
 }
 
 neoForge {
-	version = "${project.properties["neoforge_version"]}"
+	version = "${property("neoforge_version")}"
 
 	validateAccessTransformers = true
 
@@ -29,7 +30,7 @@ neoForge {
 	}
 
 	mods {
-		register("${project.properties["archives_base_name"]}") {
+		register("${property("archives_base_name")}") {
 			sourceSet(sourceSets.main.get())
 		}
 	}
@@ -55,9 +56,9 @@ tasks.jar {
 tasks.processResources {
 	from(project(":Common").sourceSets.main.get().resources)
 
-	inputs.property("version", project.properties["mod_version"])
+	inputs.property("version", project.property("mod_version"))
 	filesMatching("META-INF/neoforge.mods.toml") {
-		expand(mapOf("version" to project.properties["mod_version"]))
+		expand(mapOf("version" to project.property("mod_version")))
 	}
 }
 
