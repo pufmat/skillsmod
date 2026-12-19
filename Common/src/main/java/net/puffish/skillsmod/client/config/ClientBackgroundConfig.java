@@ -4,22 +4,31 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.GpuSampler;
 import com.mojang.renderpearl.api.textures.GpuTexture;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.RenderPassLayouts;
 import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
 import net.minecraft.client.renderer.texture.SpriteContents;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.client.renderer.texture.TickableTexture;
+import net.minecraft.client.renderer.texture.TextureHandle;
+import net.minecraft.client.renderer.texture.TextureProvider;
+import net.minecraft.client.renderer.texture.TextureProvider2d;
+import net.minecraft.client.renderer.texture.TextureResources;
 import net.minecraft.client.renderer.texture.atlas.SpriteResourceLoader;
 import net.minecraft.client.resources.metadata.gui.GuiMetadataSection;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.util.Mth;
 import net.puffish.skillsmod.SkillsMod;
 import net.puffish.skillsmod.common.BackgroundPosition;
 import org.apache.commons.lang3.RandomStringUtils;
 import org.lwjgl.system.MemoryUtil;
 
+import java.io.IOException;
+import java.nio.file.Path;
 import java.util.Optional;
 import java.util.Set;
 
@@ -29,6 +38,8 @@ public record ClientBackgroundConfig(
 		int height,
 		BackgroundPosition position
 ) {
+	private static final ObjectOpenHashSet<ClientBackgroundHandle> HANDLES = new ObjectOpenHashSet<>();
+
 	public static ClientBackgroundConfig create(
 			Identifier textureId,
 			int width,
@@ -39,7 +50,7 @@ public record ClientBackgroundConfig(
 				.next(16, "abcdefghijklmnopqrstuvwxyz0123456789"));
 		var client = Minecraft.getInstance();
 		client.execute(() -> client.getTextureManager()
-				.register(id, new ClientBackgroundTexture(textureId)));
+				.registerProvider(id, new ClientBackgroundTextureProvider(textureId)));
 
 		return new ClientBackgroundConfig(
 				id,
@@ -49,38 +60,88 @@ public record ClientBackgroundConfig(
 		);
 	}
 
-	private static class ClientBackgroundSprite extends TextureAtlasSprite {
-		private ClientBackgroundSprite(Identifier id, SpriteContents contents) {
-			super(id, contents, contents.width(), contents.height(), 0, 0, 0);
+	public static void tick() {
+		for (var handle : HANDLES) {
+			handle.tick();
 		}
 	}
 
-	private static class ClientBackgroundTexture extends AbstractTexture implements TickableTexture {
-		private final SpriteContents contents;
-		private final SpriteContents.AnimationState animationState;
-		private final GpuBuffer gpuBuffer;
+	private record ClientBackgroundTextureProvider(
+			Identifier id
+	) implements TextureProvider<ClientBackgroundResources, ClientBackgroundHandle> {
 
-		public ClientBackgroundTexture(Identifier id) {
-			sampler = RenderSystem.getSamplerCache().getRepeat(FilterMode.NEAREST);
-			contents = Minecraft.getInstance()
+		@Override
+		public ClientBackgroundResources prepareState(ResourceManager resourceManager, Identifier identifier) throws IOException {
+			return new ClientBackgroundResources(Minecraft.getInstance()
 					.getResourceManager()
 					.getResource(id)
 					.flatMap(resource -> Optional.ofNullable(
 							SpriteResourceLoader.create(Set.of(GuiMetadataSection.TYPE)).loadSprite(id, resource)
 					))
-					.orElseGet(MissingTextureAtlasSprite::create);
+					.orElseGet(MissingTextureAtlasSprite::create));
+		}
+
+		@Override
+		public ClientBackgroundResources missingState() {
+			return new ClientBackgroundResources(MissingTextureAtlasSprite.create());
+		}
+
+		@Override
+		public ClientBackgroundHandle createTexture(ClientBackgroundResources state, Identifier identifier) {
+			return new ClientBackgroundHandle(state);
+		}
+
+		@Override
+		public void dumpContents(Identifier identifier, Path outputDirectory, ClientBackgroundHandle texture) {
+			TextureProvider2d.INSTANCE.dumpContents(this.id, outputDirectory, texture.textureResources);
+		}
+
+		@Override
+		public void releaseTexture(ClientBackgroundHandle texture) {
+			texture.close();
+		}
+	}
+
+	private static class ClientBackgroundSprite extends TextureAtlasSprite {
+		private ClientBackgroundSprite(SpriteContents contents) {
+			super(contents.name(), contents, contents.width(), contents.height(), 0, 0, 0);
+		}
+	}
+
+	private record ClientBackgroundResources(
+			ClientBackgroundSprite sprite
+	) implements TextureProvider.IntermediaryResources {
+		private ClientBackgroundResources(SpriteContents contents) {
+			this(new ClientBackgroundSprite(contents));
+		}
+
+		@Override
+		public void close() {
+			sprite.close();
+		}
+	}
+
+	public static class ClientBackgroundHandle implements TextureHandle {
+		private final Identifier atlasLocation;
+		private final GpuBuffer gpuBuffer;
+		private final SpriteContents.AnimationState animationState;
+		private final TextureResources textureResources;
+
+		public ClientBackgroundHandle(ClientBackgroundResources resources) {
+			var sprite = resources.sprite;
+			var contents = sprite.contents();
+			atlasLocation = sprite.atlasLocation();
 
 			var size = Mth.roundToward(SpriteContents.UBO_SIZE, RenderSystem.getDevice().getDeviceInfo().limits().minUniformOffsetAlignment());
 			var byteBuffer = MemoryUtil.memAlloc(size);
 
-			var sprite = new ClientBackgroundSprite(id, contents);
 			sprite.uploadSpriteUbo(byteBuffer, 0, 0, contents.width(), contents.height(), size);
 
-			gpuBuffer = RenderSystem.getDevice().createBuffer(id::toString, GpuBuffer.USAGE_UNIFORM, byteBuffer);
+			gpuBuffer = RenderSystem.getDevice().createBuffer(atlasLocation::toString, GpuBuffer.USAGE_UNIFORM, byteBuffer);
 			animationState = contents.createAnimationState(gpuBuffer.slice(), size);
 
-			texture = RenderSystem.getDevice().createTexture(
-					id.toString(),
+			var texture = RenderSystem.getDevice().createTexture(
+					atlasLocation.toString(),
 					GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING | GpuTexture.USAGE_RENDER_ATTACHMENT,
 					GpuFormat.RGBA8_UNORM,
 					contents.width(),
@@ -88,20 +149,24 @@ public record ClientBackgroundConfig(
 					1,
 					1
 			);
-			textureView = RenderSystem.getDevice().createTextureView(texture);
+			var textureView = RenderSystem.getDevice().createTextureView(texture);
+			var sampler = RenderSystem.getSamplerCache().getRepeat(FilterMode.NEAREST);
+
+			textureResources = new TextureResources(texture, textureView, sampler);
 
 			if (!contents.isAnimated()) {
 				contents.uploadFirstFrame(texture, 0);
 			}
 			if (animationState != null) {
 				uploadAnimationFrames();
+				HANDLES.add(this);
 			}
 		}
 
 		private void uploadAnimationFrames() {
 			try (var renderPass = RenderSystem.getDevice()
 					.createCommandEncoder()
-					.createRenderPass(() -> "Animate " + contents.name(), textureView, Optional.empty())) {
+					.createRenderPass(() -> "Animate " + atlasLocation, RenderPassLayouts.COLOR_ONLY, textureView())) {
 				RenderSystem.bindDefaultUniforms(renderPass);
 
 				if (animationState.needsToDraw()) {
@@ -110,7 +175,15 @@ public record ClientBackgroundConfig(
 			}
 		}
 
-		@Override
+		private void close() {
+			gpuBuffer.close();
+			textureResources.close();
+			if (animationState != null) {
+				HANDLES.remove(this);
+				animationState.close();
+			}
+		}
+
 		public void tick() {
 			if (animationState != null) {
 				animationState.tick();
@@ -119,14 +192,13 @@ public record ClientBackgroundConfig(
 		}
 
 		@Override
-		public void close() {
-			gpuBuffer.close();
-			contents.close();
-			if (animationState != null) {
-				animationState.close();
-			}
+		public GpuTextureView textureView() {
+			return textureResources.textureView();
+		}
 
-			super.close();
+		@Override
+		public GpuSampler sampler() {
+			return textureResources.sampler();
 		}
 	}
 

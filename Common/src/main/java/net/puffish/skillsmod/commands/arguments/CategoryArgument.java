@@ -1,6 +1,5 @@
 package net.puffish.skillsmod.commands.arguments;
 
-import com.google.gson.JsonObject;
 import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.arguments.ArgumentType;
 import com.mojang.brigadier.context.CommandContext;
@@ -8,21 +7,32 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.DynamicCommandExceptionType;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
-import net.minecraft.commands.CommandBuildContext;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import io.netty.buffer.ByteBuf;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.SharedSuggestionProvider;
-import net.minecraft.commands.synchronization.ArgumentTypeInfo;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.commands.arguments.SerializableArgument.ContextFree;
+import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.puffish.skillsmod.SkillsMod;
 import net.puffish.skillsmod.api.Category;
 import net.puffish.skillsmod.api.SkillsAPI;
 import net.puffish.skillsmod.util.CategoryFilter;
-import net.puffish.skillsmod.util.CommandUtils;
 
 import java.util.concurrent.CompletableFuture;
 
-public class CategoryArgumentType implements ArgumentType<Identifier> {
+public class CategoryArgument implements ContextFree<Identifier> {
+
+	public static final MapCodec<CategoryArgument> MAP_CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
+			CategoryFilter.CODEC.fieldOf("filter").forGetter(CategoryArgument::getFilter)
+	).apply(instance, CategoryArgument::new));
+
+	public static final StreamCodec<ByteBuf, CategoryArgument> STREAM_CODEC = ByteBufCodecs.enumCodec(CategoryFilter.class, CategoryFilter::ordinal)
+			.map(CategoryArgument::new, CategoryArgument::getFilter);
+
+	public static final Type<CategoryArgument> TYPE = new Type<>(MAP_CODEC, STREAM_CODEC);
 
 	private static final DynamicCommandExceptionType NO_SUCH_CATEGORY = new DynamicCommandExceptionType(
 			id -> SkillsMod.createTranslatable("command", "no_such_category", id)
@@ -38,20 +48,24 @@ public class CategoryArgumentType implements ArgumentType<Identifier> {
 
 	private final CategoryFilter filter;
 
-	public CategoryArgumentType(CategoryFilter filter) {
+	private CategoryArgument(CategoryFilter filter) {
 		this.filter = filter;
 	}
 
-	public static CategoryArgumentType category() {
-		return new CategoryArgumentType(CategoryFilter.ALL);
+	public CategoryFilter getFilter() {
+		return filter;
 	}
 
-	public static CategoryArgumentType categoryOnlyWithExperience() {
-		return new CategoryArgumentType(CategoryFilter.WITH_EXPERIENCE);
+	public static ArgumentType<Identifier> category() {
+		return new CategoryArgument(CategoryFilter.ALL).toBrigadier();
 	}
 
-	public static CategoryArgumentType categoryOnlyWithLevel() {
-		return new CategoryArgumentType(CategoryFilter.WITH_LEVEL);
+	public static ArgumentType<Identifier> categoryOnlyWithExperience() {
+		return new CategoryArgument(CategoryFilter.WITH_EXPERIENCE).toBrigadier();
+	}
+
+	public static ArgumentType<Identifier> categoryOnlyWithLevel() {
+		return new CategoryArgument(CategoryFilter.WITH_LEVEL).toBrigadier();
 	}
 
 	public static Category getCategory(CommandContext<CommandSourceStack> context, String name) throws CommandSyntaxException {
@@ -86,55 +100,12 @@ public class CategoryArgumentType implements ArgumentType<Identifier> {
 	}
 
 	@Override
-	public <S> CompletableFuture<Suggestions> listSuggestions(CommandContext<S> context, SuggestionsBuilder builder) {
-		var source = context.getSource();
-		if (source instanceof CommandSourceStack) {
-			CommandUtils.suggestIdentifiers(SkillsMod.getInstance().getCategories(filter), builder);
-			return builder.buildFuture();
-		} else if (source instanceof SharedSuggestionProvider commandSource) {
-			return commandSource.customSuggestion(context);
-		}
-		return Suggestions.empty();
+	public Type<CategoryArgument> type() {
+		return TYPE;
 	}
 
-	public static class Info implements ArgumentTypeInfo<CategoryArgumentType, Info.Template> {
-
-		@Override
-		public void serializeToNetwork(Template template, FriendlyByteBuf buf) {
-			buf.writeEnum(template.filter);
-		}
-
-		@Override
-		public Template deserializeFromNetwork(FriendlyByteBuf buf) {
-			return new Template(buf.readEnum(CategoryFilter.class));
-		}
-
-		@Override
-		public void serializeToJson(Template template, JsonObject jsonObject) {
-			jsonObject.addProperty("filter", template.filter.name().toLowerCase());
-		}
-
-		@Override
-		public Template unpack(CategoryArgumentType categoryArgumentType) {
-			return new Template(categoryArgumentType.filter);
-		}
-
-		public final class Template implements ArgumentTypeInfo.Template<CategoryArgumentType> {
-			private final CategoryFilter filter;
-
-			public Template(CategoryFilter filter) {
-				this.filter = filter;
-			}
-
-			@Override
-			public CategoryArgumentType instantiate(CommandBuildContext commandBuildContext) {
-				return new CategoryArgumentType(this.filter);
-			}
-
-			@Override
-			public ArgumentTypeInfo<CategoryArgumentType, ?> type() {
-				return Info.this;
-			}
-		}
+	@Override
+	public CompletableFuture<Suggestions> listSuggestions(CommandContext<? extends SuggestionContext> context, SuggestionsBuilder builder) {
+		return SuggestionContext.suggestResource(SkillsMod.getInstance().getCategories(filter).stream(), builder);
 	}
 }

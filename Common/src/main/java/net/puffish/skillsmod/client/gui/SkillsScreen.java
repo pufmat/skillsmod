@@ -3,6 +3,7 @@ package net.puffish.skillsmod.client.gui;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.Hud;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.ImageButton;
@@ -13,7 +14,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.advancements.AdvancementWidgetType;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.resources.metadata.gui.GuiMetadataSection;
 import net.minecraft.client.resources.metadata.gui.GuiSpriteScaling;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -43,6 +43,7 @@ import net.puffish.skillsmod.client.rendering.ItemBatchedRenderer;
 import net.puffish.skillsmod.client.rendering.TextureBatchedRenderer;
 import net.puffish.skillsmod.common.BackgroundPosition;
 import net.puffish.skillsmod.util.Bounds2i;
+import net.puffish.skillsmod.util.MathUtils;
 import org.joml.Vector2i;
 
 import java.util.ArrayList;
@@ -379,12 +380,12 @@ public class SkillsScreen extends Screen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
 		this.syncCategory();
 
-		this.drawContent(graphics, mouseX, mouseY);
-		this.drawWindow(graphics, mouseX, mouseY);
-		this.drawTabs(graphics, mouseX, mouseY, delta);
+		this.drawContent(graphics);
+		this.drawWindow(graphics);
+		this.drawTabs(graphics);
 	}
 
 	@Override
@@ -446,18 +447,18 @@ public class SkillsScreen extends Screen {
 		var halfWidth = this.width / 2;
 		var halfHeight = this.height / 2;
 
-		scale = Mth.clamp(
+		scale = MathUtils.clamp(
 				scale,
 				minScale,
 				maxScale
 		);
 
-		activeCategoryData.setX(Mth.clamp(
+		activeCategoryData.setX(MathUtils.clamp(
 				x,
 				(int) Math.ceil(halfWidth - contentPaddingRight - bounds.max().x() * scale),
 				(int) Math.floor(contentPaddingLeft - halfWidth - bounds.min().x() * scale)
 		));
-		activeCategoryData.setY(Mth.clamp(
+		activeCategoryData.setY(MathUtils.clamp(
 				y,
 				(int) Math.ceil(halfHeight - contentPaddingBottom - bounds.max().y() * scale),
 				(int) Math.floor(contentPaddingTop - halfHeight - bounds.min().y() * scale)
@@ -592,7 +593,7 @@ public class SkillsScreen extends Screen {
 		switch (position) {
 			case TILE -> {
 				graphics.blit(
-						RenderPipelines.GUI_TEXTURED,
+						GuiPipeline.TEXTURED,
 						background.texture(),
 						bounds.min().x(),
 						bounds.min().y(),
@@ -643,7 +644,7 @@ public class SkillsScreen extends Screen {
 		}
 
 		graphics.blit(
-				RenderPipelines.GUI_TEXTURED,
+				GuiPipeline.TEXTURED,
 				background.texture(),
 				x,
 				y,
@@ -656,7 +657,7 @@ public class SkillsScreen extends Screen {
 		);
 	}
 
-	private void drawContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+	private void drawContent(GuiGraphicsExtractor graphics) {
 		var minX = contentPaddingLeft - 4;
 		var minY = contentPaddingTop - 1;
 		var maxX = this.width - contentPaddingRight + 4;
@@ -670,20 +671,20 @@ public class SkillsScreen extends Screen {
 		graphics.fill(0, 0, width, height, 0xff000000);
 
 		optActiveCategoryData.ifPresentOrElse(
-				activeCategoryData -> drawContentWithCategory(graphics, mouseX, mouseY, scissorArea, activeCategoryData),
+				activeCategoryData -> drawContentWithCategory(graphics, scissorArea, activeCategoryData),
 				() -> drawContentWithoutCategory(graphics)
 		);
 
 		graphics.disableScissor();
 	}
 
-	private void drawContentWithCategory(GuiGraphicsExtractor graphics, int mouseX, int mouseY, ScreenRectangle scissorArea, ClientCategoryData activeCategoryData) {
+	private void drawContentWithCategory(GuiGraphicsExtractor graphics, ScreenRectangle scissorArea, ClientCategoryData activeCategoryData) {
 		if (minecraft == null) {
 			return;
 		}
 
-		var mouse = getMousePos(mouseX, mouseY);
-		var transformedMouse = getTransformedMousePos(mouseX, mouseY, activeCategoryData);
+		var mouse = getMousePos(graphics.mouseX(), graphics.mouseY());
+		var transformedMouse = getTransformedMousePos(graphics.mouseX(), graphics.mouseY(), activeCategoryData);
 		var activeCategory = activeCategoryData.getConfig();
 
 		var matrices = graphics.pose();
@@ -743,7 +744,7 @@ public class SkillsScreen extends Screen {
 				if (minecraft.options.advancedItemTooltips) {
 					lines.add(Component.literal(hoveredSkill.id()).withStyle(ChatFormatting.DARK_GRAY).getVisualOrderText());
 				}
-				graphics.setTooltipForNextFrame(lines, mouseX, mouseY);
+				graphics.setTooltipForNextFrame(lines, graphics.mouseX(), graphics.mouseY());
 
 				var connections = activeCategory.skillExclusiveConnections().get(hoveredSkill.id());
 				if (connections != null) {
@@ -825,20 +826,20 @@ public class SkillsScreen extends Screen {
 		);
 	}
 
-	private void drawTabs(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+	private void drawTabs(GuiGraphicsExtractor graphics) {
 		if (minecraft == null) {
 			return;
 		}
 
 		if (hasNextButton()) {
-			nextButton.extractRenderState(graphics, mouseX, mouseY, delta);
+			nextButton.extractRenderState(graphics);
 		}
 		if (hasPrevButton()) {
-			prevButton.extractRenderState(graphics, mouseX, mouseY, delta);
+			prevButton.extractRenderState(graphics);
 		}
 
 		forEachVisibleTab((x, category) -> graphics.blitSprite(
-				RenderPipelines.GUI_TEXTURED,
+				GuiPipeline.TEXTURED,
 				optActiveCategoryData.orElse(null) == category
 						? x == FRAME_PADDING
 						? TAB_ABOVE_LEFT_SELECTED_TEXTURE
@@ -854,7 +855,7 @@ public class SkillsScreen extends Screen {
 
 		graphics.nextStratum();
 
-		var mouse = getMousePos(mouseX, mouseY);
+		var mouse = getMousePos(graphics.mouseX(), graphics.mouseY());
 
 		var textureRenderer = new TextureBatchedRenderer();
 		var itemRenderer = new ItemBatchedRenderer();
@@ -888,7 +889,7 @@ public class SkillsScreen extends Screen {
 				if (minecraft.options.advancedItemTooltips) {
 					lines.add(Component.literal(categoryConfig.id().toString()).withStyle(ChatFormatting.DARK_GRAY).getVisualOrderText());
 				}
-				graphics.setTooltipForNextFrame(lines, mouseX, mouseY);
+				graphics.setTooltipForNextFrame(lines, graphics.mouseX(), graphics.mouseY());
 			}
 		});
 
@@ -900,7 +901,7 @@ public class SkillsScreen extends Screen {
 		forEachVisibleTab((x, category) -> {
 			if (category.hasUnseenPoints()) {
 				graphics.blitSprite(
-						RenderPipelines.GUI_TEXTURED,
+						GuiPipeline.TEXTURED,
 						TRIAL_AVAILABLE_TEXTURE,
 						x + 10,
 						FRAME_PADDING - 5,
@@ -911,14 +912,14 @@ public class SkillsScreen extends Screen {
 		});
 	}
 
-	private void drawWindow(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+	private void drawWindow(GuiGraphicsExtractor graphics) {
 		if (minecraft == null) {
 			return;
 		}
 
 		// bottom left
 		graphics.blit(
-				RenderPipelines.GUI_TEXTURED,
+				GuiPipeline.TEXTURED,
 				WINDOW_TEXTURE,
 				FRAME_PADDING,
 				this.height - FRAME_PADDING - HALF_FRAME_HEIGHT,
@@ -932,7 +933,7 @@ public class SkillsScreen extends Screen {
 
 		// bottom right
 		graphics.blit(
-				RenderPipelines.GUI_TEXTURED,
+				GuiPipeline.TEXTURED,
 				WINDOW_TEXTURE,
 				this.width - FRAME_PADDING - HALF_FRAME_WIDTH,
 				this.height - FRAME_PADDING - HALF_FRAME_HEIGHT,
@@ -946,7 +947,7 @@ public class SkillsScreen extends Screen {
 
 		// left
 		graphics.blit(
-				RenderPipelines.GUI_TEXTURED,
+				GuiPipeline.TEXTURED,
 				WINDOW_TEXTURE,
 				FRAME_PADDING,
 				FRAME_PADDING + HALF_FRAME_HEIGHT,
@@ -962,7 +963,7 @@ public class SkillsScreen extends Screen {
 
 		// bottom
 		graphics.blit(
-				RenderPipelines.GUI_TEXTURED,
+				GuiPipeline.TEXTURED,
 				WINDOW_TEXTURE,
 				FRAME_PADDING + HALF_FRAME_WIDTH,
 				this.height - FRAME_PADDING - HALF_FRAME_HEIGHT,
@@ -978,7 +979,7 @@ public class SkillsScreen extends Screen {
 
 		// right
 		graphics.blit(
-				RenderPipelines.GUI_TEXTURED,
+				GuiPipeline.TEXTURED,
 				WINDOW_TEXTURE,
 				this.width - FRAME_PADDING - HALF_FRAME_WIDTH,
 				FRAME_PADDING + HALF_FRAME_HEIGHT,
@@ -995,7 +996,7 @@ public class SkillsScreen extends Screen {
 		if (small) {
 			// top left
 			graphics.blit(
-					RenderPipelines.GUI_TEXTURED,
+					GuiPipeline.TEXTURED,
 					WINDOW_TEXTURE,
 					FRAME_PADDING,
 					FRAME_PADDING + TABS_HEIGHT,
@@ -1007,7 +1008,7 @@ public class SkillsScreen extends Screen {
 					TEXTURE_HEIGHT
 			);
 			graphics.blit(
-					RenderPipelines.GUI_TEXTURED,
+					GuiPipeline.TEXTURED,
 					WINDOW_TEXTURE,
 					FRAME_PADDING,
 					FRAME_PADDING + TABS_HEIGHT + FRAME_CUT,
@@ -1021,7 +1022,7 @@ public class SkillsScreen extends Screen {
 
 			// top right
 			graphics.blit(
-					RenderPipelines.GUI_TEXTURED,
+					GuiPipeline.TEXTURED,
 					WINDOW_TEXTURE,
 					this.width - FRAME_PADDING - HALF_FRAME_WIDTH,
 					FRAME_PADDING + TABS_HEIGHT,
@@ -1033,7 +1034,7 @@ public class SkillsScreen extends Screen {
 					TEXTURE_HEIGHT
 			);
 			graphics.blit(
-					RenderPipelines.GUI_TEXTURED,
+					GuiPipeline.TEXTURED,
 					WINDOW_TEXTURE,
 					this.width - FRAME_PADDING - HALF_FRAME_WIDTH,
 					FRAME_PADDING + TABS_HEIGHT + FRAME_CUT,
@@ -1047,7 +1048,7 @@ public class SkillsScreen extends Screen {
 
 			// top
 			graphics.blit(
-					RenderPipelines.GUI_TEXTURED,
+					GuiPipeline.TEXTURED,
 					WINDOW_TEXTURE,
 					FRAME_PADDING + HALF_FRAME_WIDTH,
 					FRAME_PADDING + TABS_HEIGHT,
@@ -1061,7 +1062,7 @@ public class SkillsScreen extends Screen {
 					TEXTURE_HEIGHT
 			);
 			graphics.blit(
-					RenderPipelines.GUI_TEXTURED,
+					GuiPipeline.TEXTURED,
 					WINDOW_TEXTURE,
 					FRAME_PADDING + HALF_FRAME_WIDTH,
 					FRAME_PADDING + TABS_HEIGHT + FRAME_CUT,
@@ -1077,7 +1078,7 @@ public class SkillsScreen extends Screen {
 		} else {
 			// top left
 			graphics.blit(
-					RenderPipelines.GUI_TEXTURED,
+					GuiPipeline.TEXTURED,
 					WINDOW_TEXTURE,
 					FRAME_PADDING,
 					FRAME_PADDING + TABS_HEIGHT,
@@ -1091,7 +1092,7 @@ public class SkillsScreen extends Screen {
 
 			// top right
 			graphics.blit(
-					RenderPipelines.GUI_TEXTURED,
+					GuiPipeline.TEXTURED,
 					WINDOW_TEXTURE,
 					this.width - FRAME_PADDING - HALF_FRAME_WIDTH,
 					FRAME_PADDING + TABS_HEIGHT,
@@ -1105,7 +1106,7 @@ public class SkillsScreen extends Screen {
 
 			// top
 			graphics.blit(
-					RenderPipelines.GUI_TEXTURED,
+					GuiPipeline.TEXTURED,
 					WINDOW_TEXTURE,
 					FRAME_PADDING + HALF_FRAME_WIDTH,
 					FRAME_PADDING + TABS_HEIGHT,
@@ -1134,18 +1135,18 @@ public class SkillsScreen extends Screen {
 		);
 
 		optActiveCategoryData.ifPresent(activeCategoryData ->
-				drawWindowWithCategory(graphics, mouseX, mouseY, activeCategoryData)
+				drawWindowWithCategory(graphics, activeCategoryData)
 		);
 	}
 
-	private void drawWindowWithCategory(GuiGraphicsExtractor graphics, int mouseX, int mouseY, ClientCategoryData activeCategoryData) {
+	private void drawWindowWithCategory(GuiGraphicsExtractor graphics, ClientCategoryData activeCategoryData) {
 		if (minecraft == null) {
 			return;
 		}
 		if (minecraft.player == null) {
 			return;
 		}
-		var mouse = getMousePos(mouseX, mouseY);
+		var mouse = getMousePos(graphics.mouseX(), graphics.mouseY());
 		var activeCategory = activeCategoryData.getConfig();
 
 		var tmpX = this.width - FRAME_PADDING - 7;
@@ -1194,7 +1195,7 @@ public class SkillsScreen extends Screen {
 					activeCategoryData.getSpentPoints()
 							+ (activeCategory.spentPointsLimit() == Integer.MAX_VALUE ? "" : "/" + activeCategory.spentPointsLimit())
 			).getVisualOrderText());
-			graphics.setTooltipForNextFrame(lines, mouseX, mouseY);
+			graphics.setTooltipForNextFrame(lines, graphics.mouseX(), graphics.mouseY());
 		}
 
 		if (activeCategoryData.hasExperience()) {
@@ -1207,7 +1208,7 @@ public class SkillsScreen extends Screen {
 			}
 
 			graphics.blitSprite(
-					RenderPipelines.GUI_TEXTURED,
+					GuiPipeline.TEXTURED,
 					EXPERIENCE_BAR_BACKGROUND_TEXTURE,
 					tmpX,
 					tmpY,
@@ -1217,7 +1218,7 @@ public class SkillsScreen extends Screen {
 			var width = Math.min(182, (int) (activeCategoryData.getExperienceProgress() * 183f));
 			if (width > 0) {
 				graphics.blitSprite(
-						RenderPipelines.GUI_TEXTURED,
+						GuiPipeline.TEXTURED,
 						EXPERIENCE_BAR_PROGRESS_TEXTURE,
 						182,
 						5,
@@ -1250,7 +1251,7 @@ public class SkillsScreen extends Screen {
 						"to_next_level",
 						activeCategoryData.getExperienceToNextLevel()
 				).getVisualOrderText());
-				graphics.setTooltipForNextFrame(lines, mouseX, mouseY);
+				graphics.setTooltipForNextFrame(lines, graphics.mouseX(), graphics.mouseY());
 			}
 
 			if (activeCategoryData.getCurrentLevel() > 0) {
@@ -1290,7 +1291,7 @@ public class SkillsScreen extends Screen {
 							minecraft.player.experienceLevel + "/" + activeCategoryData.getCurrentCost()
 					).getVisualOrderText());
 				}
-				graphics.setTooltipForNextFrame(lines, mouseX, mouseY);
+				graphics.setTooltipForNextFrame(lines, graphics.mouseX(), graphics.mouseY());
 			}
 
 			var slotTexture = ENCHANTMENT_SLOT_DISABLED_TEXTURE;
@@ -1310,7 +1311,7 @@ public class SkillsScreen extends Screen {
 			}
 
 			graphics.blitSprite(
-					RenderPipelines.GUI_TEXTURED,
+					GuiPipeline.TEXTURED,
 					slotTexture,
 					108, 19,
 					0, 0,
@@ -1318,7 +1319,7 @@ public class SkillsScreen extends Screen {
 					108, 6
 			);
 			graphics.blitSprite(
-					RenderPipelines.GUI_TEXTURED,
+					GuiPipeline.TEXTURED,
 					slotTexture,
 					108, 19,
 					0, 13,

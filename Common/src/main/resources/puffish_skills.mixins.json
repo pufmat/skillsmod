@@ -19,6 +19,7 @@
 		"SimpleCriterionTriggerMixin"
 	],
 	"client": [
+		"AtlasManagerMixin",
 		"GameRendererAccessor",
 		"GuiGraphicsExtractorAccessor",
 		"GuiRendererAccessor"

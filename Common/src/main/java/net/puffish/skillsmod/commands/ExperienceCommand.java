@@ -1,23 +1,24 @@
 package net.puffish.skillsmod.commands;
 
-import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
-import net.puffish.skillsmod.commands.arguments.CategoryArgumentType;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.puffish.skillsmod.commands.arguments.CategoryArgument;
 import net.puffish.skillsmod.util.CommandUtils;
 
 public class ExperienceCommand {
 	public static LiteralArgumentBuilder<CommandSourceStack> create() {
 		return Commands.literal("experience")
-				.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+				.requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
 				.then(Commands.literal("add")
 						.then(Commands.argument("players", EntityArgument.players())
-								.then(Commands.argument("category", CategoryArgumentType.categoryOnlyWithExperience())
-										.then(Commands.argument("amount", IntegerArgumentType.integer())
+								.then(Commands.argument("category", CategoryArgument.categoryOnlyWithExperience())
+										.then(Commands.argument("amount", IntegerArgument.integer())
 												.executes(ExperienceCommand::add)
 										)
 								)
@@ -25,8 +26,8 @@ public class ExperienceCommand {
 				)
 				.then(Commands.literal("set")
 						.then(Commands.argument("players", EntityArgument.players())
-								.then(Commands.argument("category", CategoryArgumentType.categoryOnlyWithExperience())
-										.then(Commands.argument("amount", IntegerArgumentType.integer())
+								.then(Commands.argument("category", CategoryArgument.categoryOnlyWithExperience())
+										.then(Commands.argument("amount", IntegerArgument.integer())
 												.executes(ExperienceCommand::set)
 										)
 								)
@@ -34,7 +35,7 @@ public class ExperienceCommand {
 				)
 				.then(Commands.literal("get")
 						.then(Commands.argument("player", EntityArgument.player())
-								.then(Commands.argument("category", CategoryArgumentType.categoryOnlyWithExperience())
+								.then(Commands.argument("category", CategoryArgument.categoryOnlyWithExperience())
 										.executes(ExperienceCommand::get)
 								)
 						)
@@ -43,8 +44,8 @@ public class ExperienceCommand {
 
 	private static int add(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
 		var players = EntityArgument.getPlayers(context, "players");
-		var category = CategoryArgumentType.getCategoryOnlyWithExperience(context, "category");
-		var amount = IntegerArgumentType.getInteger(context, "amount");
+		var category = CategoryArgument.getCategoryOnlyWithExperience(context, "category");
+		var amount = IntegerArgument.getInteger(context, "amount");
 
 		var experience = category.getExperience().orElseThrow();
 
@@ -63,8 +64,8 @@ public class ExperienceCommand {
 
 	private static int set(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
 		var players = EntityArgument.getPlayers(context, "players");
-		var category = CategoryArgumentType.getCategoryOnlyWithExperience(context, "category");
-		var amount = IntegerArgumentType.getInteger(context, "amount");
+		var category = CategoryArgument.getCategoryOnlyWithExperience(context, "category");
+		var amount = IntegerArgument.getInteger(context, "amount");
 
 		var experience = category.getExperience().orElseThrow();
 
@@ -83,7 +84,7 @@ public class ExperienceCommand {
 
 	private static int get(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
 		var player = EntityArgument.getPlayer(context, "player");
-		var category = CategoryArgumentType.getCategoryOnlyWithExperience(context, "category");
+		var category = CategoryArgument.getCategoryOnlyWithExperience(context, "category");
 
 		var experience = category.getExperience().orElseThrow();
 

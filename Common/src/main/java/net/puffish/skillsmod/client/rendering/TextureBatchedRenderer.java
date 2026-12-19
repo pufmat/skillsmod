@@ -2,12 +2,11 @@ package net.puffish.skillsmod.client.rendering;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.renderer.texture.TextureManager;
@@ -375,7 +374,7 @@ public class TextureBatchedRenderer {
 		}
 
 		for (var entry : batch.entrySet()) {
-			var texture = textureManager.getTexture(entry.getKey()).getTextureView();
+			var texture = textureManager.getTexture(entry.getKey()).textureView();
 			var emits = entry.getValue();
 			var bounds = calcBounds(emits);
 			var emitsCopy = List.copyOf(emits);
@@ -393,8 +392,8 @@ public class TextureBatchedRenderer {
 				}
 
 				@Override
-				public RenderPipeline pipeline() {
-					return RenderPipelines.GUI_TEXTURED;
+				public GuiPipeline pipeline() {
+					return GuiPipeline.TEXTURED;
 				}
 
 				@Override

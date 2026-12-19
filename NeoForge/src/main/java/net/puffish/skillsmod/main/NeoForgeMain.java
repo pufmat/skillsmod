@@ -1,10 +1,6 @@
 package net.puffish.skillsmod.main;
 
-import com.mojang.brigadier.arguments.ArgumentType;
-import net.minecraft.commands.synchronization.ArgumentTypeInfo;
-import net.minecraft.commands.synchronization.ArgumentTypeInfos;
 import net.minecraft.core.Registry;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -101,18 +97,14 @@ public class NeoForgeMain {
 	}
 
 	private void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
-		if (event.getEntity() instanceof ServerPlayer serverPlayer) {
-			for (var listener : serverListeners) {
-				listener.onPlayerJoin(serverPlayer);
-			}
+		for (var listener : serverListeners) {
+			listener.onPlayerJoin(event.getEntity());
 		}
 	}
 
 	private void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
-		if (event.getEntity() instanceof ServerPlayer serverPlayer) {
-			for (var listener : serverListeners) {
-				listener.onPlayerLeave(serverPlayer);
-			}
+		for (var listener : serverListeners) {
+			listener.onPlayerLeave(event.getEntity());
 		}
 	}
 
@@ -159,14 +151,6 @@ public class NeoForgeMain {
 			var deferredRegister = DeferredRegister.create(registry.key(), id.getNamespace());
 			deferredRegister.register(id.getPath(), () -> entry);
 			deferredRegister.register(modEventBus);
-		}
-
-		@Override
-		public <A extends ArgumentType<?>, T extends ArgumentTypeInfo.Template<A>> void registerArgumentType(Identifier id, Class<A> clazz, ArgumentTypeInfo<A, T> info) {
-			var deferredRegister = DeferredRegister.create(Registries.COMMAND_ARGUMENT_TYPE, id.getNamespace());
-			deferredRegister.register(id.getPath(), () -> info);
-			deferredRegister.register(modEventBus);
-			ArgumentTypeInfos.registerByClass(clazz, info);
 		}
 
 		@Override

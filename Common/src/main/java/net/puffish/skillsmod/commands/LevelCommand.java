@@ -1,14 +1,15 @@
 package net.puffish.skillsmod.commands;
 
-import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.commands.arguments.IntegerArgument;
 import net.minecraft.server.level.ServerPlayer;
-import net.puffish.skillsmod.commands.arguments.CategoryArgumentType;
+import net.puffish.skillsmod.commands.arguments.CategoryArgument;
 import net.puffish.skillsmod.util.CommandUtils;
 
 import java.util.function.BiConsumer;
@@ -16,11 +17,11 @@ import java.util.function.BiConsumer;
 public class LevelCommand {
 	public static LiteralArgumentBuilder<CommandSourceStack> create() {
 		return Commands.literal("level")
-				.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+				.requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
 				.then(Commands.literal("add")
 						.then(Commands.argument("players", EntityArgument.players())
-								.then(Commands.argument("category", CategoryArgumentType.categoryOnlyWithLevel())
-										.then(Commands.argument("count", IntegerArgumentType.integer())
+								.then(Commands.argument("category", CategoryArgument.categoryOnlyWithLevel())
+										.then(Commands.argument("count", IntegerArgument.integer())
 												.executes(LevelCommand::add)
 										)
 								)
@@ -28,8 +29,8 @@ public class LevelCommand {
 				)
 				.then(Commands.literal("set")
 						.then(Commands.argument("players", EntityArgument.players())
-								.then(Commands.argument("category", CategoryArgumentType.categoryOnlyWithLevel())
-										.then(Commands.argument("count", IntegerArgumentType.integer())
+								.then(Commands.argument("category", CategoryArgument.categoryOnlyWithLevel())
+										.then(Commands.argument("count", IntegerArgument.integer())
 												.executes(LevelCommand::set)
 										)
 								)
@@ -37,7 +38,7 @@ public class LevelCommand {
 				)
 				.then(Commands.literal("get")
 						.then(Commands.argument("player", EntityArgument.player())
-								.then(Commands.argument("category", CategoryArgumentType.categoryOnlyWithLevel())
+								.then(Commands.argument("category", CategoryArgument.categoryOnlyWithLevel())
 										.executes(LevelCommand::get)
 								)
 						)
@@ -46,8 +47,8 @@ public class LevelCommand {
 
 	private static int add(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
 		var players = EntityArgument.getPlayers(context, "players");
-		var category = CategoryArgumentType.getCategoryOnlyWithLevel(context, "category");
-		var count = IntegerArgumentType.getInteger(context, "count");
+		var category = CategoryArgument.getCategoryOnlyWithLevel(context, "category");
+		var count = IntegerArgument.getInteger(context, "count");
 
 		var addLevel = category.getExperience()
 				.map(experience -> (BiConsumer<ServerPlayer, Integer>) experience::addLevel)
@@ -70,8 +71,8 @@ public class LevelCommand {
 
 	private static int set(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
 		var players = EntityArgument.getPlayers(context, "players");
-		var category = CategoryArgumentType.getCategoryOnlyWithLevel(context, "category");
-		var count = IntegerArgumentType.getInteger(context, "count");
+		var category = CategoryArgument.getCategoryOnlyWithLevel(context, "category");
+		var count = IntegerArgument.getInteger(context, "count");
 
 		var setLevel = category.getExperience()
 				.map(experience -> (BiConsumer<ServerPlayer, Integer>) experience::setLevel)
@@ -94,7 +95,7 @@ public class LevelCommand {
 
 	private static int get(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
 		var player = EntityArgument.getPlayer(context, "player");
-		var category = CategoryArgumentType.getCategoryOnlyWithLevel(context, "category");
+		var category = CategoryArgument.getCategoryOnlyWithLevel(context, "category");
 
 		var level = category.getExperience()
 				.map(experience -> experience.getLevel(player))

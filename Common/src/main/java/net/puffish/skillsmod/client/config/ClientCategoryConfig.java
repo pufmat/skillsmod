@@ -123,7 +123,7 @@ public record ClientCategoryConfig(
 	}
 
 	public void dispose() {
-		background.dispose();
+		//background.dispose();
 	}
 
 }

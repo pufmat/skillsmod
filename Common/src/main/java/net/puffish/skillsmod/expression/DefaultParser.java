@@ -3,6 +3,7 @@ package net.puffish.skillsmod.expression;
 import net.minecraft.util.Mth;
 import net.puffish.skillsmod.api.util.Problem;
 import net.puffish.skillsmod.api.util.Result;
+import net.puffish.skillsmod.util.MathUtils;
 
 import java.util.Collection;
 import java.util.List;
@@ -75,7 +76,7 @@ public class DefaultParser {
 			FunctionOperator.create("fract", "(", ",", ")", 1, l -> v -> Mth.frac(l.get(0).eval(v))),
 			FunctionOperator.create("mod", "(", ",", ")", 2, l -> v -> Mth.positiveModulo(l.get(0).eval(v), l.get(1).eval(v))),
 			FunctionOperator.create("mix", "(", ",", ")", 3, l -> v -> Mth.lerp(l.get(2).eval(v), l.get(0).eval(v), l.get(1).eval(v))),
-			FunctionOperator.create("clamp", "(", ",", ")", 3, l -> v -> Mth.clamp(l.get(0).eval(v), l.get(1).eval(v), l.get(2).eval(v))),
+			FunctionOperator.create("clamp", "(", ",", ")", 3, l -> v -> MathUtils.clamp(l.get(0).eval(v), l.get(1).eval(v), l.get(2).eval(v))),
 
 			FunctionOperator.createVariadic("min", "(", ",", ")", l -> v -> {
 				var x = Double.MAX_VALUE;
