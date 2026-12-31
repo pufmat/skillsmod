@@ -5,7 +5,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
-import net.puffish.skillsmod.access.DamageSourceAccess;
 import net.puffish.skillsmod.access.LivingEntityAccess;
 import net.puffish.skillsmod.access.LevelChunkAccess;
 import net.puffish.skillsmod.api.SkillsAPI;
@@ -14,6 +13,7 @@ import net.puffish.skillsmod.experience.source.builtin.KillEntityExperienceSourc
 import net.puffish.skillsmod.experience.source.builtin.SharedKillEntityExperienceSource;
 import net.puffish.skillsmod.experience.source.builtin.util.AntiFarmingPerEntity;
 import net.puffish.skillsmod.util.AttackerInfo;
+import net.puffish.skillsmod.util.DamageSourceUtils;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -55,23 +55,26 @@ public abstract class LivingEntityMixin implements LivingEntityAccess {
 	private void injectAtDropAllDeathLoot(ServerLevel world, DamageSource source, CallbackInfo ci) {
 		AttackerInfo.detect(source.getEntity(), attackerInfo -> {
 			var entity = ((LivingEntity) (Object) this);
-			var weapon = ((DamageSourceAccess) source).puffish_skills$getWeapon().orElse(ItemStack.EMPTY);
+			var weapon = DamageSourceUtils.getWeapon(source).orElse(ItemStack.EMPTY);
 			var player = attackerInfo.player();
 
-			var antiFarmingPerChunkState = ((LevelChunkAccess) entity.level()
-					.getChunkAt(entity.blockPosition()))
-					.puffish_skills$getAntiFarmingPerChunkState();
-			antiFarmingPerChunkState.removeOutdated();
+			var antiFarmingPerChunkState = entity.level()
+					.getChunkAt(entity.blockPosition()) instanceof LevelChunkAccess chunkAccess
+					? chunkAccess.puffish_skills$getAntiFarmingPerChunkState()
+					: null;
+			if (antiFarmingPerChunkState != null) {
+				antiFarmingPerChunkState.removeOutdated();
+			}
 
 			SkillsAPI.updateExperienceSources(
 					player,
 					KillEntityExperienceSource.class,
 					es -> {
 						if (attackerInfo.matchesTamedActivity(es.tamedActivity())
-								&& es
-								.antiFarmingPerChunk()
-								.map(antiFarmingPerChunkState::tryIncrement)
-								.orElse(true)
+								&& (antiFarmingPerChunkState == null
+										|| es.antiFarmingPerChunk()
+										.map(antiFarmingPerChunkState::tryIncrement)
+										.orElse(true))
 						) {
 							return (int) Math.round(es.calculation().evaluate(
 									new KillEntityExperienceSource.Data(
@@ -95,9 +98,10 @@ public abstract class LivingEntityMixin implements LivingEntityAccess {
 						SharedKillEntityExperienceSource.class,
 						es -> {
 							if (attackerInfo.matchesTamedActivity(es.tamedActivity())
-									&& es.antiFarmingPerChunk()
-									.map(antiFarmingPerChunkState::tryIncrement)
-									.orElse(true)
+									&& (antiFarmingPerChunkState == null
+											|| es.antiFarmingPerChunk()
+											.map(antiFarmingPerChunkState::tryIncrement)
+											.orElse(true))
 							) {
 								return (int) Math.round(es.calculation().evaluate(
 										new SharedKillEntityExperienceSource.Data(
