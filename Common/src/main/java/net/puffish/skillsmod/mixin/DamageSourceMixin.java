@@ -17,11 +17,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import java.util.Optional;
 
 @Mixin(DamageSource.class)
-public class DamageSourceMixin implements DamageSourceAccess {
+public abstract class DamageSourceMixin implements DamageSourceAccess {
 	@Unique
 	private ItemStack weapon;
 
-	@Inject(method = "<init>", at = @At("RETURN"))
+	@Inject(
+			method = "<init>(Lnet/minecraft/core/Holder;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/Vec3;)V",
+			at = @At("RETURN")
+	)
 	private void injectAtInit(Holder<DamageType> type, Entity source, Entity attacker, Vec3 position, CallbackInfo ci) {
 		if (attacker instanceof LivingEntity livingEntity) {
 			weapon = livingEntity.getMainHandItem(); // not really correct
@@ -29,7 +32,6 @@ public class DamageSourceMixin implements DamageSourceAccess {
 	}
 
 	@Override
-	@Unique
 	public Optional<ItemStack> puffish_skills$getWeapon() {
 		return Optional.ofNullable(weapon);
 	}

@@ -5,9 +5,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.puffish.skillsmod.access.DamageSourceAccess;
 import net.puffish.skillsmod.api.SkillsAPI;
 import net.puffish.skillsmod.experience.source.builtin.TakeDamageExperienceSource;
+import net.puffish.skillsmod.util.DamageSourceUtils;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -25,7 +25,7 @@ public abstract class PlayerMixin {
 	)
 	private void injectAtSetHealth(ServerLevel world, DamageSource source, float damage, CallbackInfo ci) {
 		if (((Player) (Object) this) instanceof ServerPlayer player) {
-			var weapon = ((DamageSourceAccess) source).puffish_skills$getWeapon().orElse(ItemStack.EMPTY);
+			var weapon = DamageSourceUtils.getWeapon(source).orElse(ItemStack.EMPTY);
 			var takenDamage = Math.min(damage, player.getHealth());
 
 			SkillsAPI.updateExperienceSources(
